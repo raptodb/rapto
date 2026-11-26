@@ -10,6 +10,7 @@ const cli = @import("cli.zig");
 const assert = std.debug.assert;
 const integration = .{
     .behavior = @import("integration/behavior.zig"),
+    .constrains = @import("integration/constraints.zig"),
 };
 
 const Server = @import("Server.zig");
@@ -24,7 +25,12 @@ test "integration" {
     const server = context.server();
 
     var future = try io.concurrent(Server.run, .{ server, allocator, io });
-    defer _ = future.cancel(io) catch unreachable;
+    defer {
+        shutdownServer(allocator, io, server_config.address) catch |err|
+            std.debug.print("server shutdown failed: {t}\n", .{err});
+        future.await(io) catch |err|
+            std.debug.print("server returned error: {t}\n", .{err});
+    }
 
     errdefer if (@errorReturnTrace()) |trace| {
         // The test runner hides part of the error trace,
@@ -34,17 +40,25 @@ test "integration" {
 
     // All integration tests.
     try integration.behavior.run(allocator, io, server_config.address);
+    try integration.constrains.run(allocator, io, server_config.address);
+}
 
-    {
-        const client_config: Client.Config = .{ .address = server_config.address };
-        var client: Client = try .open(io, client_config);
-        defer client.close(io);
+fn shutdownServer(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    server_address: std.Io.net.IpAddress,
+) !void {
+    const client_config: Client.Config = .{ .address = server_address };
+    var client: Client = try .open(io, client_config);
+    defer client.close(io);
 
-        var batch = try client.batch(allocator, .{ .pipeline_preserved_size = 64 });
-        defer batch.deinit();
+    var batch = try client.batch(
+        allocator,
+        .{ .pipeline_preserved_size = 64 },
+    );
+    defer batch.deinit();
 
-        // Procedure to shutdown server.
-        try batch.down();
-        _ = try batch.flushOneAs(io, .void);
-    }
+    // Procedure to shutdown server.
+    try batch.down();
+    _ = try batch.flushOneAs(io, .void);
 }

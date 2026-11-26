@@ -78,12 +78,15 @@ fn testSetGetRoundtrip(io: std.Io, batch: *Client.Batch) !void {
 }
 
 fn expectValue(
-    comptime value_type: Client.value.Type,
+    comptime actual_value_type: Client.value.Type,
     actual_value: Client.reply.Value,
-    expected: anytype,
+    expected_field: anytype,
 ) !void {
     const actual_type = actual_value.type() orelse return error.TestExpectedEqual;
-    try std.testing.expect(actual_type == value_type);
-    const value_field = @field(actual_value, @tagName(value_type));
-    try std.testing.expectEqualStrings(value_field, expected);
+    try std.testing.expect(actual_type == actual_value_type);
+    const actual_value_field = @field(actual_value, @tagName(actual_value_type));
+    try std.testing.expectEqualDeep(
+        actual_value_field,
+        @as(@TypeOf(actual_value_field), expected_field),
+    );
 }
