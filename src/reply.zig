@@ -21,6 +21,7 @@ pub const ErrorCode = enum(u8) {
     unknown_command,
     locked,
     key_already_exists,
+    key_too_long,
 
     unknown = std.math.maxInt(u8),
 
@@ -46,6 +47,7 @@ pub const ErrorCode = enum(u8) {
             error.UnknownCommand => .unknown_command,
             error.Locked => .locked,
             error.KeyAlreadyExists => .key_already_exists,
+            error.KeyTooLong => .key_too_long,
             else => .unknown,
         };
     }

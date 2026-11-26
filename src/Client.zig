@@ -558,7 +558,7 @@ pub const Lock = struct {
     b: *Batch,
     keys: Keys,
 
-    pub const Error = Batch.FlushOneError || error{ Locked, KeyNotFound };
+    pub const Error = Batch.FlushOneError || error{ Locked, KeyNotFound, KeyTooLong, InvalidKey };
 
     fn lock(
         b: *Batch,
@@ -594,6 +594,8 @@ pub const Lock = struct {
                 // We can't lock an already locked key.
                 .locked => error.Locked,
                 .key_not_found => error.KeyNotFound,
+                .key_too_long => error.KeyTooLong,
+                .invalid_key => error.InvalidKey,
                 else => unreachable,
             },
             .void => blk: {

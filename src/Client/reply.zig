@@ -89,6 +89,7 @@ pub const ErrorCode = enum(u8) {
     unknown_command,
     locked,
     key_already_exists,
+    key_too_long,
 
     unknown,
 
