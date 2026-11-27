@@ -25,6 +25,7 @@ pub fn run(allocator: std.mem.Allocator, io: std.Io, address: std.Io.net.IpAddre
     const TestFn = *const fn (io: std.Io, batch: *Client.Batch) anyerror!void;
     const test_functions: []const TestFn = &.{
         testSetGetRoundtrip,
+        testSetOverwrite,
     };
     for (test_functions) |testFunc| {
         assert(batch.queued == 0);
@@ -74,6 +75,38 @@ fn testSetGetRoundtrip(io: std.Io, batch: *Client.Batch) !void {
         while (try get_result.take()) |v| {
             try expectValue(.string, v, dummy_content.string);
         }
+    }
+}
+
+fn testSetOverwrite(io: std.Io, batch: *Client.Batch) !void {
+    const key: Vec = .from("key");
+
+    const content1: value.Scalar = .{ .integer = 314 };
+    const content2: value.Scalar = .{ .decimal = 3.14 };
+
+    try batch.set(key, content1, .{});
+    // Check if set was successful.
+    _ = try batch.flushOneAs(io, .void);
+
+    {
+        try batch.get(&.{key}, .{});
+        const get_result = try batch.flushOneAs(io, .list);
+
+        const key_content = try get_result.peekAt(0);
+        try expectValue(.integer, key_content, content1.integer);
+    }
+
+    // Overwrite content1 with content2
+    try batch.set(key, content2, .{});
+    // Check if set was successful.
+    _ = try batch.flushOneAs(io, .void);
+
+    {
+        try batch.get(&.{key}, .{});
+        const get_result = try batch.flushOneAs(io, .list);
+
+        const key_content = try get_result.peekAt(0);
+        try expectValue(.decimal, key_content, content2.decimal);
     }
 }
 
