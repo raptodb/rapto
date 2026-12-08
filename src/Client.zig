@@ -685,7 +685,7 @@ pub const Cursor = struct {
             count: u64,
             max_cursor: u64,
 
-            pub fn next(self: *Self, io: std.Io) Batch.FlushOneError!?i64 {
+            pub fn next(self: *Self, io: std.Io) Batch.FlushOneAsError!?i64 {
                 assert(self.b.queued == 0);
 
                 if (self.cursor >= self.max_cursor) return null;
