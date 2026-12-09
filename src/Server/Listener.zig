@@ -294,6 +294,8 @@ pub const Acceptor = struct {
                 error.WouldBlock => return null,
                 else => return err,
             };
+            errdefer client.close(io);
+
             try self.listener.register(allocator, client);
             return client;
         }

@@ -58,6 +58,7 @@ pub const ConnectError = std.Io.net.IpAddress.ConnectError || std.posix.SetSockO
 
 pub fn connect(io: std.Io, addr: std.Io.net.IpAddress) ConnectError!Stream {
     const stream = try addr.connect(io, .{ .mode = .stream });
+    errdefer stream.close(io);
     try setNoDelay(stream.socket.handle);
     return .{ .stream = stream };
 }

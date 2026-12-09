@@ -36,6 +36,7 @@ pub fn init(allocator: std.mem.Allocator, config: Config) std.mem.Allocator.Erro
     } else {
         const shared_preserved_size = @divFloor(config.preserved_size, 2);
         self.write_buffer = try .initCapacity(allocator, shared_preserved_size);
+        errdefer self.write_buffer.deinit();
         self.read_buffer = try .initCapacity(allocator, shared_preserved_size);
     }
     return self;
