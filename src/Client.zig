@@ -114,7 +114,10 @@ pub const Batch = struct {
     }
 
     pub const FlushError =
-        Pipeline.ReadError || std.Io.net.Stream.Reader.Error || std.Io.net.Stream.Writer.Error;
+        Pipeline.ReadError ||
+        std.Io.net.Stream.Reader.Error ||
+        std.Io.net.Stream.Writer.Error ||
+        error{BadReplyCount};
 
     /// Flushes all queries until last `flush()` to stream.
     /// After flushing, returns replies pipeline. Not thread-safe.
@@ -144,7 +147,7 @@ pub const Batch = struct {
         };
 
         const replies: reply.Iterator = .init(self.pipeline.take());
-        assert(queued_before_stream == replies.len);
+        if (queued_before_stream != replies.len) return error.BadReplyCount;
 
         return replies;
     }
@@ -558,7 +561,8 @@ pub const Lock = struct {
     b: *Batch,
     keys: Keys,
 
-    pub const Error = Batch.FlushOneError || error{ Locked, KeyNotFound, KeyTooLong, InvalidKey };
+    pub const Error =
+        Batch.FlushOneError || error{ Locked, KeyNotFound, KeyTooLong, InvalidKey };
 
     fn lock(
         b: *Batch,
@@ -649,9 +653,13 @@ pub const Cursor = struct {
 
             pub fn next(self: *Self, io: std.Io) Batch.FlushOneError!?reply.List {
                 assert(self.b.queued == 0);
-                while (self.cursor != self.max_cursor) {
+
+                if (self.count == 0) return null;
+
+                while (self.cursor < self.max_cursor) {
+                    const count = @min(self.count, self.max_cursor - self.cursor);
                     const config: Batch.MatchingCursorConfig = .{
-                        .limit = .init(self.count),
+                        .limit = .init(count),
                         .cursor = self.cursor,
                     };
                     try self.queryFn(&self.ctx, self.b, config);
@@ -660,7 +668,7 @@ pub const Cursor = struct {
                     assert(rv.type() == .list);
                     const list = rv.list;
 
-                    self.cursor = @min(self.cursor +| self.count, self.max_cursor);
+                    self.cursor += count;
                     if (list.len != 0) return list;
                 }
                 return null;
@@ -688,18 +696,18 @@ pub const Cursor = struct {
             pub fn next(self: *Self, io: std.Io) Batch.FlushOneAsError!?i64 {
                 assert(self.b.queued == 0);
 
-                if (self.cursor >= self.max_cursor) return null;
-                assert(self.count != 0);
+                if (self.count == 0 or self.cursor >= self.max_cursor) return null;
 
+                const count = @min(self.count, self.max_cursor - self.cursor);
                 const config: Batch.MatchingCursorConfig = .{
-                    .limit = .init(self.count),
+                    .limit = .init(count),
                     .cursor = self.cursor,
                 };
                 try self.queryFn(&self.ctx, self.b, config);
 
                 const res = try self.b.flushOneAs(io, .integer);
 
-                self.cursor = @min(self.cursor +| self.count, self.max_cursor);
+                self.cursor += count;
                 return res;
             }
         };
@@ -710,6 +718,7 @@ pub const Cursor = struct {
     pub fn keysIterator(
         self: Cursor,
         glob_patterns: []const Batch.Vec,
+        /// A page size of zero ends iteration without issuing a query.
         count: u64,
         /// Once `next()` reaches this position, it returns null instead of
         /// issuing another query. Maybe retrieved with `Batch.count(.{})`.
@@ -727,6 +736,7 @@ pub const Cursor = struct {
     pub fn countIterator(
         self: Cursor,
         glob_patterns: []const Batch.Vec,
+        /// A page size of zero ends iteration without issuing a query.
         count: u64,
         /// Once `next()` reaches this position, it returns null instead of
         /// issuing another query. Maybe retrieved with `Batch.count(.{})`.

@@ -79,7 +79,8 @@ const Header = extern struct {
         return self;
     }
 
-    pub const DeserializeError = std.Io.Reader.Error || error{ InvalidMagic, UnsupportedVersion };
+    pub const DeserializeError =
+        std.Io.Reader.Error || error{ InvalidMagic, UnsupportedVersion };
 
     pub fn deserializeFromReader(reader: *std.Io.Reader) DeserializeError!Header {
         const self = try reader.takeStruct(Header, .little);
@@ -93,7 +94,12 @@ const Header = extern struct {
     }
 };
 
-pub const InitError = std.mem.Allocator.Error || std.Io.File.OpenError || EnsureHeader || std.Io.File.LengthError || error{NameTooLong};
+pub const InitError =
+    std.mem.Allocator.Error ||
+    std.Io.File.OpenError ||
+    EnsureHeader ||
+    std.Io.File.LengthError ||
+    error{NameTooLong};
 
 pub fn init(
     allocator: std.mem.Allocator,
@@ -127,7 +133,10 @@ pub fn deinit(self: *Aof, io: std.Io) void {
 }
 
 const WriteHeaderError =
-    std.Io.File.Writer.Error || std.Io.File.Writer.SeekError || std.Io.File.SyncError || std.Io.File.LengthError;
+    std.Io.File.Writer.Error ||
+    std.Io.File.Writer.SeekError ||
+    std.Io.File.SyncError ||
+    std.Io.File.LengthError;
 
 fn writeHeader(self: *Aof, io: std.Io, header: Header) WriteHeaderError!void {
     var writer = self.file.writer(io, self.rw_buffer.unusedCapacitySlice());
@@ -152,21 +161,20 @@ fn ensureHeader(self: *Aof, io: std.Io, header: Header) EnsureHeader!void {
         return;
     }
 
-    var reader = self.file.reader(io, self.rw_buffer.unusedCapacitySlice());
-    const maybe_error = Header.deserializeFromReader(&reader.interface);
-
-    _ = maybe_error catch |err| switch (err) {
+    var buf: [@sizeOf(Header)]u8 = undefined;
+    var reader = self.file.reader(io, &buf);
+    _ = Header.deserializeFromReader(&reader.interface) catch |err| return switch (err) {
         error.EndOfStream => {
             // Stream too short, maybe corrupted.
             // We have to overwrite data at offset 0 with
             // valid header.
             try self.writeHeader(io, header);
         },
-        error.ReadFailed => return reader.err.?,
-        error.UnsupportedVersion,
-        error.InvalidMagic,
-        => |e| return e,
+        error.ReadFailed => reader.err.?,
+        error.UnsupportedVersion, error.InvalidMagic => |e| e,
     };
+
+    self.write_offset = size;
 }
 
 const Iterator = struct {
@@ -196,14 +204,17 @@ const Iterator = struct {
         self.allocating.clearRetainingCapacity();
         const writer = &self.allocating.writer;
 
-        const ts = self.reader.takeInt(
-            u64,
-            .little,
-        ) catch |err| return switch (err) {
-            error.ReadFailed => error.ReadFailed,
+        var timestamp_bytes: [@sizeOf(u64)]u8 = undefined;
+        const n = try self.reader.readSliceShort(&timestamp_bytes);
+        switch (n) {
             // No other queries to read.
-            error.EndOfStream => null,
-        };
+            0 => return null,
+            else => return error.InvalidFormat,
+            // Exactly the size of serialized timestamp.
+            @sizeOf(u64) => {},
+        }
+        const ts = std.mem.readInt(u64, &timestamp_bytes, .little);
+
         const len = self.reader.takeInt(
             Pipeline.Header,
             .little,
@@ -278,9 +289,9 @@ pub fn load(
     defer tmp.deinit();
     const writer = &tmp.writer;
 
-    // Minimus buffer required for .takeInt() methods.
-    var min_buf: [8]u8 = undefined;
-    var reader = self.file.reader(io, &min_buf);
+    // Minimus buffer required for `takeInt()` methods.
+    var buf: [8]u8 = undefined;
+    var reader = self.file.reader(io, &buf);
     reader.seekTo(@sizeOf(Header)) catch unreachable;
 
     var batches: Aof.Iterator = .init(allocator, &reader.interface);
@@ -303,7 +314,7 @@ fn loadPipeline(
     var queries: Pipeline.Iterator = .init(pipeline);
     while (queries.next()) |maybe_query| {
         const query = maybe_query catch continue;
-        if (query.command.kind() != .write) return;
+        if (query.command.kind() != .write) continue;
 
         const maybe_error =
             state_machine.execute(allocator, memory, writer, &query);

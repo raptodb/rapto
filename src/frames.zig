@@ -38,20 +38,18 @@ pub fn IteratorType(comptime HeaderType: type) type {
             @setRuntimeSafety(false);
 
             const header_size = @sizeOf(Header);
-
             if (self.remaining() < header_size) return null;
+
+            const start = self.seek + header_size;
             const length = std.mem.readInt(
                 Header,
                 self.frames[self.seek .. self.seek + header_size][0..header_size],
                 .little,
             );
-            self.seek += header_size;
+            if (length > self.frames.len - start) return null;
 
-            if (self.remaining() < length) return null;
-            const content = self.frames[self.seek .. self.seek + length];
-            self.seek += length;
-
-            return content;
+            self.seek = start + length;
+            return self.frames[start..self.seek];
         }
 
         /// Returns a frame from index, assuming it is in bounds.
