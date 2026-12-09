@@ -17,128 +17,123 @@ pub fn classify(string: []const u8) enum { any, literal, pattern } {
 
 /// Glob matching related to https://github.com/gcc-mirror/gcc/blob/master/libiberty/fnmatch.c.
 pub fn match(pattern: []const u8, string: []const u8) bool {
-    var p: u64 = 0;
-    var n: u64 = 0;
-    var c: u8 = 0;
+    for (pattern, 0..) |token, index| switch (token) {
+        '*', '?', '[', '\\' => return matchWild(pattern[index..], string[index..]),
+        else => if (index == string.len or token != string[index]) return false,
+    };
+    return pattern.len == string.len;
+}
 
-    while (p < pattern.len) {
-        c = pattern[p];
-        p += 1;
+fn matchWild(pattern: []const u8, string: []const u8) bool {
+    var pattern_index: usize = 0;
+    var string_index: usize = 0;
 
-        switch (c) {
-            '?' => {
-                if (n >= string.len) return false;
-            },
-            '\\' => {
-                c = if (p < pattern.len) pattern[p] else 0;
-                p += 1;
-                if (n >= string.len or string[n] != c) return false;
-            },
-            '*' => {
-                c = if (p < pattern.len) pattern[p] else 0;
-                if (p < pattern.len) p += 1;
-                while (c == '?' or c == '*') {
-                    if (c == '?') {
-                        if (n >= string.len) return false;
-                        n += 1;
+    // Only the most recent '*' can extend an already matched prefix.
+    var retry_pattern: usize = 0;
+    var retry_string: usize = 0;
+    var anchor: ?u8 = null;
+
+    while (true) {
+        while (pattern_index < pattern.len) {
+            const token = pattern[pattern_index];
+            pattern_index += 1;
+
+            if (token == '*') {
+                // Consecutive wildcards require one byte per '?' and one retry point.
+                while (pattern_index < pattern.len) : (pattern_index += 1) {
+                    switch (pattern[pattern_index]) {
+                        '*' => {},
+                        '?' => {
+                            if (string_index == string.len) return false;
+                            string_index += 1;
+                        },
+                        else => break,
                     }
+                }
+                if (pattern_index == pattern.len) return true;
 
-                    c = if (p < pattern.len) pattern[p] else 0;
-                    if (p < pattern.len) p += 1;
+                const suffix = pattern[pattern_index..];
+                if (std.mem.findAny(u8, suffix, "*?[\\") == null) {
+                    return std.mem.endsWith(u8, string[string_index..], suffix);
                 }
 
-                if (c == 0 and p >= pattern.len) return true;
-
-                {
-                    const c1: u8 = if (c == '\\' and p < pattern.len) pattern[p] else c;
-
-                    p -= 1;
-
-                    if (c == '[') {
-                        while (n < string.len) : (n += 1) {
-                            if (match(pattern[p..], string[n..])) return true;
-                        }
+                anchor = switch (pattern[pattern_index]) {
+                    '[' => null,
+                    '\\' => if (pattern_index + 1 < pattern.len)
+                        pattern[pattern_index + 1]
+                    else
+                        return false,
+                    else => |literal| literal,
+                };
+                if (anchor) |literal| {
+                    string_index = std.mem.findScalarPos(u8, string, string_index, literal) orelse
                         return false;
-                    }
-
-                    var start = n;
-                    while (std.mem.findScalarPos(u8, string, start, c1)) |idx| {
-                        if (match(pattern[p..], string[idx..])) return true;
-                        start = idx + 1;
-                    }
-                    return false;
                 }
-            },
-            '[' => {
-                if (n >= string.len) return false;
+                retry_pattern = pattern_index;
+                retry_string = string_index;
+                continue;
+            }
 
-                var negate = false;
-                if (p < pattern.len and (pattern[p] == '!' or pattern[p] == '^')) {
-                    negate = true;
-                    p += 1;
-                }
-
-                if (p >= pattern.len) return false;
-                c = pattern[p];
-                p += 1;
-
-                var matched = false;
-                while (true) {
-                    var cstart = c;
-                    var cend = c;
-
-                    if (c == '\\') {
-                        cstart = if (p < pattern.len) pattern[p] else 0;
-                        cend = cstart;
-                        p += 1;
-                    }
-
-                    if (p > pattern.len) return false;
-
-                    c = if (p < pattern.len) pattern[p] else 0;
-                    p += 1;
-
-                    if (c == '-' and p < pattern.len and pattern[p] != ']') {
-                        cend = pattern[p];
-                        p += 1;
-                        if (cend == '\\') {
-                            cend = if (p < pattern.len) pattern[p] else 0;
-                            p += 1;
-                        }
-                        if (p > pattern.len) return false;
-
-                        c = if (p < pattern.len) pattern[p] else 0;
-                        p += 1;
-                    }
-
-                    if (string[n] >= cstart and string[n] <= cend) {
-                        matched = true;
-                        break;
-                    }
-                    if (c == ']') break;
-                }
-
-                if (matched) {
-                    while (c != ']') {
-                        if (p >= pattern.len) return false;
-                        c = pattern[p];
-                        p += 1;
-                        if (c == '\\') p += 1;
-                    }
-                    if (negate) return false;
-                } else {
-                    if (!negate) return false;
-                }
-            },
-            else => {
-                if (n >= string.len or c != string[n]) return false;
-            },
+            if (string_index == string.len) return false;
+            const byte = string[string_index];
+            switch (token) {
+                '?' => {},
+                '\\' => {
+                    if (pattern_index == pattern.len) return false;
+                    if (byte != pattern[pattern_index]) break;
+                    pattern_index += 1;
+                },
+                '[' => {
+                    const matched = matchClass(pattern, &pattern_index, byte) orelse return false;
+                    if (!matched) break;
+                },
+                else => if (byte != token) break,
+            }
+            string_index += 1;
         }
 
-        n += 1;
+        if (pattern_index == pattern.len and string_index == string.len) return true;
+        if (retry_pattern == 0 or retry_string == string.len) return false;
+
+        retry_string += 1;
+        if (anchor) |literal| {
+            retry_string = std.mem.findScalarPos(u8, string, retry_string, literal) orelse
+                return false;
+        }
+        pattern_index = retry_pattern;
+        string_index = retry_string;
+    }
+}
+
+fn matchClass(pattern: []const u8, index: *usize, byte: u8) ?bool {
+    var p = index.*;
+    const negated = p < pattern.len and (pattern[p] == '!' or pattern[p] == '^');
+    if (negated) p += 1;
+
+    var matched = false;
+    while (p < pattern.len) {
+        if (pattern[p] == '\\') p += 1;
+        if (p == pattern.len) return null;
+        const first = pattern[p];
+        p += 1;
+
+        var last = first;
+        if (p + 1 < pattern.len and pattern[p] == '-' and pattern[p + 1] != ']') {
+            p += 1;
+            if (pattern[p] == '\\') p += 1;
+            if (p == pattern.len) return null;
+            last = pattern[p];
+            p += 1;
+        }
+
+        matched = matched or (byte >= first and byte <= last);
+        if (p < pattern.len and pattern[p] == ']') {
+            index.* = p + 1;
+            return matched != negated;
+        }
     }
 
-    return n == string.len;
+    return null;
 }
 
 test "classify" {
@@ -200,6 +195,9 @@ test "match" {
     try std.testing.expect(!match("a*b", "aXXbY"));
     try std.testing.expect(match("a*b*c", "aXXbYYc"));
     try std.testing.expect(!match("a*b*c", "aXXcYYb"));
+    try std.testing.expect(match("a*bc*bc", "abxbcxbc"));
+    try std.testing.expect(match("*?*?b", "aab"));
+    try std.testing.expect(!match("*a*a*a*b", "aaaaac"));
     try std.testing.expect(match("*.txt", "report.txt"));
     try std.testing.expect(!match("*.txt", "report.md"));
     try std.testing.expect(match("file?.log", "file1.log"));
@@ -208,6 +206,7 @@ test "match" {
     try std.testing.expect(match("*[0-9]", "abc5"));
     try std.testing.expect(!match("*[0-9]", "abcx"));
     try std.testing.expect(match("*[0-9]*", "abc5def"));
+    try std.testing.expect(match("*[0-9]x*ab", "1y2x-ab"));
 
     try std.testing.expect(match("[abc]", "a"));
     try std.testing.expect(match("[abc]", "b"));
@@ -241,4 +240,8 @@ test "match" {
 
     try std.testing.expect(match("a\\*[0-9]", "a*5"));
     try std.testing.expect(!match("a\\*[0-9]", "a*x"));
+
+    try std.testing.expect(match("[a\\]]", "a"));
+    try std.testing.expect(match("[a\\]]", "]"));
+    try std.testing.expect(!match("[a\\]]", "a]"));
 }
