@@ -126,13 +126,14 @@ pub const Value = union(enum) {
     }
 
     pub fn deserialize(serialized: []const u8) DeserializeError!Value {
-        const value_type, const content = splitSerialized(serialized) catch
-            return .void;
-        const tag = value.Type.fromInt(value_type) orelse return error.UnknownType;
+        if (serialized.len == 0) return .void;
+
+        const value_type = value.Type.fromInt(serialized[0]) orelse return error.UnknownType;
+        const content = serialized[1..];
 
         var reader: std.Io.Reader = .fixed(content);
 
-        switch (tag) {
+        switch (value_type) {
             .void => return .void,
             .integer => {
                 const integer = reader.takeInt(i64, .little) catch return error.InvalidFormat;
@@ -264,10 +265,3 @@ pub const Iterator = struct {
         return @field(value_at, @tagName(value_type));
     }
 };
-
-fn splitSerialized(serialized: []const u8) error{InvalidFormat}!struct { u8, []const u8 } {
-    if (serialized.len < @sizeOf(u8)) return error.InvalidFormat;
-    const value_type: u8 = serialized[0];
-    const content = if (serialized.len > 1) serialized[1..] else &.{};
-    return .{ value_type, content };
-}
