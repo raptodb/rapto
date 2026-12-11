@@ -43,10 +43,10 @@ pub fn IteratorType(comptime HeaderType: type) type {
             const start = self.seek + header_size;
             const length = std.mem.readInt(
                 Header,
-                self.frames[self.seek .. self.seek + header_size][0..header_size],
+                self.frames[self.seek..start][0..header_size],
                 .little,
             );
-            if (length > self.frames.len - start) return null;
+            if (self.remaining() < length) return null;
 
             self.seek = start + length;
             return self.frames[start..self.seek];
