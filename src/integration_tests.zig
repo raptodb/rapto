@@ -62,3 +62,46 @@ fn shutdownServer(
     try batch.down();
     _ = try batch.flushOneAs(io, .void);
 }
+
+pub fn run(
+    io: std.Io,
+    batch: *Client.Batch,
+    function: anytype,
+    // Asserts that `function` is a fn type.
+    args: std.meta.ArgsTuple(@TypeOf(function)),
+) !void {
+    assert(batch.queued == 0);
+    try @call(.auto, function, args);
+    assert(batch.queued == 0);
+
+    // Cleanup dataset after test.
+    try batch.purge();
+    _ = try batch.flushOneAs(io, .void);
+}
+
+pub fn expectList(list: Client.reply.List, expected: []const Client.reply.Value) !void {
+    try std.testing.expect(list.count() == expected.len);
+    var items = list;
+    for (expected) |value| {
+        try std.testing.expectEqualDeep(value, (try items.take()).?);
+    }
+    try std.testing.expect((try items.take()) == null);
+}
+
+pub fn expectReplies(replies: Client.reply.Iterator, expected: []const Client.reply.Value) !void {
+    try std.testing.expect(replies.len == expected.len);
+    var items = replies;
+    for (expected) |value| {
+        try std.testing.expectEqualDeep(value, (try items.take()).?);
+    }
+    try std.testing.expect((try items.take()) == null);
+}
+
+pub fn expectValue(
+    comptime field_type: Client.value.Type,
+    actual: Client.reply.Value,
+    expected: Client.reply.Value.FieldType(field_type),
+) !void {
+    try std.testing.expectEqual(field_type, actual.type());
+    try std.testing.expectEqualDeep(expected, @field(actual, @tagName(field_type)));
+}
