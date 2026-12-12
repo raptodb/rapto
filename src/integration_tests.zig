@@ -52,10 +52,11 @@ fn shutdownServer(
     var client: Client = try .open(io, client_config);
     defer client.close(io);
 
-    var batch = try client.batch(
-        allocator,
-        .{ .pipeline_preserved_size = 64 },
-    );
+    const batch_config: Client.Batch.Config = .{
+        // Each buffer gets 8 bytes. The DOWN request frame uses 6.
+        .pipeline_preserved_size = 16,
+    };
+    var batch = try client.batch(allocator, batch_config);
     defer batch.deinit();
 
     // Procedure to shutdown server.
