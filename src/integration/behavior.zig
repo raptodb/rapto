@@ -305,36 +305,40 @@ fn testDelGet(io: std.Io, batch: *Client.Batch) !void {
 }
 
 fn testCopy(io: std.Io, batch: *Client.Batch) !void {
-    const source: Vec = .from("source");
-    const dest: Vec = .from("dest");
+    const source: Vec = .from("stock");
+    const backup: Vec = .from("backup");
+    const quantity: Value = .{ .integer = 7 };
+    const reserved = "reserved";
 
-    try batch.set(source, .{ .integer = 42 }, .{});
-    try batch.copy(source, dest, .{ .get = true });
-    try batch.copy(dest, dest, .{ .get = true });
-    const copied = try batch.flush(io);
-    try integration.expectReplies(copied, &.{ .void, .void, .{ .integer = 42 } });
+    try batch.set(source, .{ .integer = quantity.integer }, .{});
+    try batch.copy(source, backup, .{ .get = true });
+    const created = try batch.flush(io);
+    try integration.expectReplies(created, &.{ .void, .void });
 
-    try batch.get(&.{dest}, .{});
+    try batch.get(&.{backup}, .{});
     const initial = try batch.flushOneAs(io, .list);
-    try integration.expectList(initial, &.{.{ .integer = 42 }});
+    try integration.expectList(initial, &.{quantity});
 
-    try batch.set(dest, .{ .string = "old" }, .{});
-    try batch.copy(source, dest, .{ .if_not_exists = true });
-    try batch.copy(source, dest, .{ .get = true, .if_not_exists = true });
-    try batch.copy(.from("absent"), dest, .{ .get = true });
-    try batch.copy(source, dest, .{ .get = true });
+    try batch.set(backup, .{ .string = reserved }, .{});
+    try batch.copy(source, backup, .{ .if_not_exists = true });
+    try batch.copy(source, backup, .{ .get = true, .if_not_exists = true });
+
+    try batch.copy(.from("absent"), backup, .{ .get = true });
+    try batch.copy(source, backup, .{ .get = true });
+    try batch.copy(backup, backup, .{ .get = true });
     const replaced = try batch.flush(io);
     try integration.expectReplies(replaced, &.{
         .void,
         .{ .integer = 0 },
         .void,
         .{ .@"error" = .key_not_found },
-        .{ .string = "old" },
+        .{ .string = reserved },
+        quantity,
     });
 
-    try batch.get(&.{ source, dest }, .{});
+    try batch.get(&.{ source, backup }, .{});
     const values = try batch.flushOneAs(io, .list);
-    try integration.expectList(values, &.{ .{ .integer = 42 }, .{ .integer = 42 } });
+    try integration.expectList(values, &.{ quantity, quantity });
 }
 
 fn testCopyLists(io: std.Io, batch: *Client.Batch) !void {
