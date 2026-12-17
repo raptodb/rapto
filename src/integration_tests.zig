@@ -11,6 +11,7 @@ const assert = std.debug.assert;
 const integration = .{
     .behavior = @import("integration/behavior.zig"),
     .constrains = @import("integration/constraints.zig"),
+    .concurrency = @import("integration/concurrency.zig"),
 };
 
 const Server = @import("Server.zig");
@@ -41,6 +42,7 @@ test "integration" {
     // All integration tests.
     try integration.behavior.run(allocator, io, server_config.address);
     try integration.constrains.run(allocator, io, server_config.address);
+    try integration.concurrency.run(allocator, io, server_config.address);
 }
 
 fn shutdownServer(
