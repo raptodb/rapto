@@ -10,8 +10,6 @@ const Stream = @This();
 const std = @import("std");
 const linux = std.os.linux;
 
-const StreamingHeader = u64;
-
 stream: std.Io.net.Stream,
 
 pub const AcceptError = std.Io.net.Server.AcceptError || std.posix.SetSockOptError;

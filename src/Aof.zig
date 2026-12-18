@@ -11,11 +11,9 @@ const Aof = @This();
 const std = @import("std");
 const frames = @import("frames.zig");
 const state_machine = @import("state_machine.zig");
-const assert = std.debug.assert;
 
 const Pipeline = @import("Pipeline.zig");
 const RwBuffer = @import("RwBuffer.zig");
-const Query = @import("Query.zig");
 const Memory = @import("Memory.zig");
 
 const version = @import("main.zig").version;
@@ -31,8 +29,6 @@ pub const Config = struct {
     /// and is never deallocated until the `deinit()` method.
     rw_buffer_preserved_size: u64,
 };
-
-config: Config,
 
 write_offset: u64 = 0,
 file: std.Io.File,
@@ -56,10 +52,6 @@ const Header = extern struct {
 
         const current: Version = .{ .major = version.major, .minor = version.minor };
 
-        fn fromSemanticVersion(sv: std.SemanticVersion) Version {
-            return .{ .major = sv.major, .minor = sv.minor };
-        }
-
         fn isCompatible(self: Version, v: Version) bool {
             return self.major == v.major and self.minor == v.minor;
         }
@@ -73,9 +65,7 @@ const Header = extern struct {
     pub fn init(server_name: []const u8) error{NameTooLong}!Header {
         var self: Header = .{};
         if (server_name.len >= self.server_name.len) return error.NameTooLong;
-        @memcpy(self.magic[0..header_magic.len], &header_magic);
         @memcpy(self.server_name[0..server_name.len], server_name);
-        self.version = .fromSemanticVersion(version);
         return self;
     }
 
@@ -118,7 +108,7 @@ pub fn init(
     var rw_buffer: RwBuffer = try .init(allocator, rw_buffer_config);
     errdefer rw_buffer.deinit();
 
-    var self: Aof = .{ .file = file, .rw_buffer = rw_buffer, .config = config };
+    var self: Aof = .{ .file = file, .rw_buffer = rw_buffer };
 
     // Default header when file doesn't exist or is corrupted.
     const default_header: Header = try .init(config.name);
@@ -300,7 +290,7 @@ pub fn load(
     while (try batches.next()) |batch| {
         if (batch.timestamp.toNanoseconds() > until.toNanoseconds()) break;
 
-        try loadPipeline(allocator, writer, memory, batch.pipeline);
+        try loadPipeline(allocator, writer, memory, batch);
         tmp.clearRetainingCapacity();
     }
 }
@@ -309,9 +299,9 @@ fn loadPipeline(
     allocator: std.mem.Allocator,
     writer: *std.Io.Writer,
     memory: *Memory,
-    pipeline: []const u8,
+    batch: Aof.Iterator.Batch,
 ) std.mem.Allocator.Error!void {
-    var queries: Pipeline.Iterator = .init(pipeline);
+    var queries = batch.iterator();
     while (queries.next()) |maybe_query| {
         const query = maybe_query catch continue;
         if (query.command.kind() != .write) continue;

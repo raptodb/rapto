@@ -246,7 +246,6 @@ test "Query" {
         }
 
         const deserialized: Query = try .deserialize(writer.buffered());
-        _ = deserialized.command.kind();
 
         try std.testing.expect(deserialized.command == expected.command);
         try std.testing.expect(deserialized.flags.isEqualTo(expected.flags));

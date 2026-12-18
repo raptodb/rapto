@@ -98,10 +98,6 @@ pub const Iterator = struct {
         const serialized = self.wrapped_iterator.next() orelse return null;
         return .deserialize(serialized);
     }
-
-    pub fn nextSerialized(self: *Iterator) ?[]const u8 {
-        return self.wrapped_iterator.next();
-    }
 };
 
 pub fn take(self: *Pipeline) []const u8 {
@@ -122,12 +118,5 @@ pub const Builder = struct {
 
     pub fn end(self: Builder) void {
         self.wrapped_builder.end();
-    }
-
-    /// Writer based on std.Io.Writer.Allocating.
-    /// Any error returned as error.WriteFailed
-    /// should be converted to error.OutOfMemory.
-    pub fn writer(self: Builder) *std.Io.Writer {
-        return self.wrapped_builder.writer;
     }
 };

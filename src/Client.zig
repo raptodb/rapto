@@ -8,7 +8,6 @@
 const Client = @This();
 
 const std = @import("std");
-const frames = @import("frames.zig");
 const assert = std.debug.assert;
 
 const Pipeline = @import("Pipeline.zig");

@@ -8,7 +8,6 @@
 const std = @import("std");
 const log = std.log.scoped(.cli);
 const assert = std.debug.assert;
-const eql = std.mem.eql;
 
 pub const Command = union(enum) {
     const Tag = std.meta.Tag(Command);

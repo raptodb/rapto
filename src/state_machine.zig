@@ -14,7 +14,6 @@ const assert = std.debug.assert;
 
 const Memory = @import("Memory.zig");
 const Query = @import("Query.zig");
-const Flags = Query.Flags;
 
 /// The only errors that can be returned to execute function.
 /// Others errors must be written on frames.

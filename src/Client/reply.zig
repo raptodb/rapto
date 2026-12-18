@@ -8,7 +8,6 @@
 const std = @import("std");
 const frames = @import("../frames.zig");
 const value = @import("value.zig");
-const assert = std.debug.assert;
 
 const Pipeline = @import("../Pipeline.zig");
 

@@ -13,10 +13,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 
 pub const Iterator = IteratorType(u32);
-pub const ExtendedIterator = IteratorType(u64);
-
 pub const Builder = BuilderType(u32);
-pub const ExtendedBuilder = BuilderType(u64);
 
 pub fn IteratorType(comptime HeaderType: type) type {
     assert(@sizeOf(HeaderType) <= @sizeOf(u64));

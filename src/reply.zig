@@ -6,7 +6,6 @@
 //! It contains the implementation of reply.
 
 const std = @import("std");
-const frames = @import("frames.zig");
 const value = @import("value.zig");
 
 pub const ErrorCode = enum(u8) {
@@ -30,8 +29,8 @@ pub const ErrorCode = enum(u8) {
         return std.enums.fromInt(ErrorCode, content[0]) orelse unreachable;
     }
 
-    pub fn serializeToWriter(code: ErrorCode, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        return writer.writeInt(u8, @backingInt(code), .little);
+    pub fn serializeToWriter(self: ErrorCode, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        return writer.writeInt(u8, @backingInt(self), .little);
     }
 
     pub fn fromError(err: anyerror) ErrorCode {
@@ -53,8 +52,8 @@ pub const ErrorCode = enum(u8) {
     }
 };
 
-pub fn writeValue(writer: *std.Io.Writer, val: value.Union) std.Io.Writer.Error!void {
-    return val.serializeToWriter(writer);
+pub fn writeValue(writer: *std.Io.Writer, v: value.Union) std.Io.Writer.Error!void {
+    return v.serializeToWriter(writer);
 }
 
 pub fn writeError(writer: *std.Io.Writer, err_code: ErrorCode) std.Io.Writer.Error!void {

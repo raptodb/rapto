@@ -8,7 +8,6 @@
 const RwBuffer = @This();
 
 const std = @import("std");
-const frames = @import("frames.zig");
 const assert = std.debug.assert;
 
 pub const Config = struct {

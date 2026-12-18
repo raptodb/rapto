@@ -10,7 +10,6 @@ const Server = @This();
 
 const std = @import("std");
 const cli = @import("cli.zig");
-const frames = @import("frames.zig");
 const reply = @import("reply.zig");
 const state_machine = @import("state_machine.zig");
 const log = std.log.scoped(.server);
