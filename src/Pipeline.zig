@@ -96,7 +96,7 @@ pub const Iterator = struct {
 
     pub fn next(self: *Iterator) ?Query.DeserializeError!Query {
         const serialized = self.wrapped_iterator.next() orelse return null;
-        return .deserialize(serialized);
+        return .parse(serialized);
     }
 };
 

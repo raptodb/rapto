@@ -24,12 +24,12 @@ pub const ErrorCode = enum(u8) {
 
     unknown = std.math.maxInt(u8),
 
-    pub fn fromContent(content: []const u8) error{InvalidFormat}!ErrorCode {
+    pub fn parse(content: []const u8) error{InvalidFormat}!ErrorCode {
         if (content.len != 1) return error.InvalidFormat;
         return std.enums.fromInt(ErrorCode, content[0]) orelse unreachable;
     }
 
-    pub fn serializeToWriter(self: ErrorCode, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn write(self: ErrorCode, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeInt(u8, @backingInt(self), .little);
     }
 
@@ -58,5 +58,5 @@ pub fn writeValue(writer: *std.Io.Writer, v: value.Union) std.Io.Writer.Error!vo
 
 pub fn writeError(writer: *std.Io.Writer, err_code: ErrorCode) std.Io.Writer.Error!void {
     try writer.writeInt(u8, std.math.maxInt(u8), .little);
-    try err_code.serializeToWriter(writer);
+    try err_code.write(writer);
 }

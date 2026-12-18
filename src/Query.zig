@@ -47,7 +47,7 @@ pub const Command = enum(u8) {
 
     down = std.math.maxInt(u8),
 
-    pub fn deserialize(int: u8) error{UnknownCommand}!Command {
+    pub fn fromInt(int: u8) error{UnknownCommand}!Command {
         return std.enums.fromInt(Command, int) orelse error.UnknownCommand;
     }
 
@@ -88,10 +88,7 @@ pub const Command = enum(u8) {
         };
     }
 
-    pub fn serializeToWriter(
-        self: Command,
-        writer: *std.Io.Writer,
-    ) std.Io.Writer.Error!void {
+    pub fn write(self: Command, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeByte(@backingInt(self));
     }
 };
@@ -101,7 +98,7 @@ pub const Args = struct {
 
     content: []const u8,
 
-    pub fn serializeToWriter(self: Args, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn write(self: Args, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeAll(self.content);
     }
 
@@ -119,10 +116,10 @@ pub const Serializer = struct {
         command: Command,
         flags: Flags,
     ) std.mem.Allocator.Error!Serializer {
-        command.serializeToWriter(writer) catch |err| return switch (err) {
+        command.write(writer) catch |err| return switch (err) {
             error.WriteFailed => error.OutOfMemory,
         };
-        flags.serializeToWriter(writer) catch |err| return switch (err) {
+        flags.write(writer) catch |err| return switch (err) {
             error.WriteFailed => error.OutOfMemory,
         };
         return .{ .writer = writer };
@@ -165,11 +162,11 @@ args: Args,
 ///   [COMMAND][FLAGS][ARGS]
 ///
 /// All length-prefixed field are encoded through Frames.
-pub fn deserialize(serialized: []const u8) DeserializeError!Query {
+pub fn parse(serialized: []const u8) DeserializeError!Query {
     var reader: std.Io.Reader = .fixed(serialized);
 
-    const command: Command = try .deserialize(reader.takeByte() catch return error.InvalidFormat);
-    const flags: Flags = try .deserializeFromReader(&reader);
+    const command: Command = try .fromInt(reader.takeByte() catch return error.InvalidFormat);
+    const flags: Flags = try .parse(&reader);
     const args: Args = .{ .content = serialized[reader.seek..] };
 
     assert(reader.seek <= serialized.len);
@@ -177,10 +174,10 @@ pub fn deserialize(serialized: []const u8) DeserializeError!Query {
     return .{ .command = command, .flags = flags, .args = args };
 }
 
-pub fn serializeToWriter(self: *const Query, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-    try self.command.serializeToWriter(writer);
-    try self.flags.serializeToWriter(writer);
-    try self.args.serializeToWriter(writer);
+pub fn write(self: *const Query, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    try self.command.write(writer);
+    try self.flags.write(writer);
+    try self.args.write(writer);
 }
 
 fn testCompareArgs(actual: []const u8, expected: []const []const u8) bool {
@@ -245,7 +242,7 @@ test "Query" {
             try builder.writer.writeAll(arg);
         }
 
-        const deserialized: Query = try .deserialize(writer.buffered());
+        const deserialized: Query = try .parse(writer.buffered());
 
         try std.testing.expect(deserialized.command == expected.command);
         try std.testing.expect(deserialized.flags.isEqualTo(expected.flags));

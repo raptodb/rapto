@@ -72,14 +72,14 @@ const Header = extern struct {
     pub const DeserializeError =
         std.Io.Reader.Error || error{ InvalidMagic, UnsupportedVersion };
 
-    pub fn deserializeFromReader(reader: *std.Io.Reader) DeserializeError!Header {
+    pub fn read(reader: *std.Io.Reader) DeserializeError!Header {
         const self = try reader.takeStruct(Header, .little);
         if (!std.mem.eql(u8, &self.magic, &header_magic)) return error.InvalidMagic;
         if (!self.version.isCompatible(.current)) return error.UnsupportedVersion;
         return self;
     }
 
-    pub fn serializeToWriter(self: Header, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn write(self: Header, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeStruct(self, .little);
     }
 };
@@ -131,7 +131,7 @@ const WriteHeaderError =
 fn writeHeader(self: *Aof, io: std.Io, header: Header) WriteHeaderError!void {
     var writer = self.file.writer(io, self.rw_buffer.unusedCapacitySlice());
     try writer.seekToUnbuffered(0);
-    header.serializeToWriter(&writer.interface) catch |err| return switch (err) {
+    header.write(&writer.interface) catch |err| return switch (err) {
         error.WriteFailed => writer.err.?,
     };
     writer.interface.flush() catch |err| return switch (err) {
@@ -153,7 +153,7 @@ fn ensureHeader(self: *Aof, io: std.Io, header: Header) EnsureHeader!void {
 
     var buf: [@sizeOf(Header)]u8 = undefined;
     var reader = self.file.reader(io, &buf);
-    _ = Header.deserializeFromReader(&reader.interface) catch |err| return switch (err) {
+    _ = Header.read(&reader.interface) catch |err| return switch (err) {
         error.EndOfStream => {
             // Stream too short, maybe corrupted.
             // We have to overwrite data at offset 0 with

@@ -156,7 +156,7 @@ pub const Value = union(enum) {
     }
 
     pub fn @"type"(self: Value) ?value.Type {
-        return .fromTypeName(@tagName(std.meta.activeTag(self)));
+        return .parse(@tagName(std.meta.activeTag(self)));
     }
 
     pub fn maybeError(self: Value, err: ErrorCode) bool {
@@ -199,7 +199,7 @@ test "scalar serialize and deserialize" {
     for (cases) |scalar| {
         var buf: [128]u8 = undefined;
         var w: std.Io.Writer = .fixed(&buf);
-        try scalar.serializeToWriter(&w);
+        try scalar.write(&w);
 
         const deserialized: Value = try .deserialize(w.buffered());
         switch (scalar) {

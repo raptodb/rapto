@@ -46,11 +46,11 @@ pub const Quota = enum(u64) {
         return self.isEqualTo(default);
     }
 
-    fn deserializeFromReader(reader: *std.Io.Reader) error{InvalidFormat}!Quota {
+    fn parse(reader: *std.Io.Reader) error{InvalidFormat}!Quota {
         return @fromBackingInt(@intCast(try take(reader, u64)));
     }
 
-    fn serializeContentToWriter(self: Quota, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    fn writeContent(self: Quota, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeInt(u64, @backingInt(self), .little);
     }
 
@@ -76,11 +76,11 @@ pub const Bool = struct {
         return self.isEqualTo(default);
     }
 
-    pub fn deserializeFromReader(reader: *std.Io.Reader) error{InvalidFormat}!Bool {
+    pub fn parse(reader: *std.Io.Reader) error{InvalidFormat}!Bool {
         return .{ .value = (try take(reader, u8)) != 0 };
     }
 
-    pub fn serializeContentToWriter(self: Bool, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn writeContent(self: Bool, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeByte(@intFromBool(self.get()));
     }
 
@@ -106,11 +106,11 @@ pub const Unsigned = struct {
         return self.isEqualTo(default);
     }
 
-    pub fn deserializeFromReader(reader: *std.Io.Reader) error{InvalidFormat}!Unsigned {
+    pub fn parse(reader: *std.Io.Reader) error{InvalidFormat}!Unsigned {
         return .{ .value = try take(reader, u64) };
     }
 
-    pub fn serializeContentToWriter(self: Unsigned, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn writeContent(self: Unsigned, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeInt(u64, self.get(), .little);
     }
 
@@ -130,7 +130,7 @@ const Mask = struct {
 
     pub const empty: Mask = .{ .raw = 0 };
 
-    pub fn deserializeFromReader(reader: *std.Io.Reader) Error!Mask {
+    pub fn parse(reader: *std.Io.Reader) Error!Mask {
         return .{ .raw = try take(reader, u64) };
     }
 
@@ -147,26 +147,26 @@ const Mask = struct {
     }
 };
 
-pub fn deserializeFromReader(reader: *std.Io.Reader) Error!Flags {
+pub fn parse(reader: *std.Io.Reader) Error!Flags {
     const has_default_flags = reader.takeInt(u8, .little) catch return error.InvalidFormat;
     // When the first byte is zero, all flags are default.
     if (has_default_flags == 0) return .{};
 
     var result: Flags = .{};
 
-    const mask: Mask = try .deserializeFromReader(reader);
+    const mask: Mask = try .parse(reader);
     inline for (comptime std.meta.fieldNames(Flags)) |name| {
         if (mask.has(@field(Tag, name))) {
             @field(result, name) = try @TypeOf(
                 @field(result, name),
-            ).deserializeFromReader(reader);
+            ).parse(reader);
         }
     }
 
     return result;
 }
 
-pub fn serializeToWriter(self: Flags, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+pub fn write(self: Flags, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     if (self.isEqualTo(.{})) {
         // When all flags are default we can avoid
         // flag deserialization with hint byte before.
@@ -186,7 +186,7 @@ pub fn serializeToWriter(self: Flags, writer: *std.Io.Writer) std.Io.Writer.Erro
     try writer.writeInt(u64, mask.get(), .little);
     inline for (comptime std.meta.fieldNames(Flags)) |name| {
         if (mask.has(@field(Tag, name))) {
-            try @field(self, name).serializeContentToWriter(writer);
+            try @field(self, name).writeContent(writer);
         }
     }
 }
@@ -221,9 +221,9 @@ test "Flags" {
         var buffer: [512]u8 = undefined;
         var writer: std.Io.Writer = .fixed(&buffer);
 
-        try c.serializeToWriter(&writer);
+        try c.write(&writer);
         var reader: std.Io.Reader = .fixed(writer.buffered());
-        const deserialized: Flags = try .deserializeFromReader(&reader);
+        const deserialized: Flags = try .parse(&reader);
 
         try std.testing.expect(c.isEqualTo(deserialized));
     }

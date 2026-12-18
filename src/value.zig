@@ -278,7 +278,7 @@ pub const Union = union(enum(u4)) {
     point: Point,
     list: List,
 
-    pub fn fromOwnedSlice(value_type: Type, data: []const u8) Error!Union {
+    pub fn parse(value_type: Type, data: []const u8) Error!Union {
         return switch (value_type) {
             .void => .void,
             inline .string, .list => |t| @unionInit(
@@ -302,7 +302,7 @@ pub const Union = union(enum(u4)) {
         const value_type: Type = std.enums.fromInt(Type, serialized[0]) orelse
             return error.UnknownType;
         const content = serialized[1..];
-        return .fromOwnedSlice(value_type, content);
+        return .parse(value_type, content);
     }
 
     pub fn serializeToWriter(self: Union, writer: *std.Io.Writer) std.Io.Writer.Error!void {

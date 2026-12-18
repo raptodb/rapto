@@ -27,7 +27,7 @@ pub const Type = enum(u8) {
         return std.enums.fromInt(Type, int);
     }
 
-    pub fn fromTypeName(name: []const u8) ?Type {
+    pub fn parse(name: []const u8) ?Type {
         return std.meta.stringToEnum(Type, name);
     }
 
@@ -38,7 +38,7 @@ pub const Type = enum(u8) {
         };
     }
 
-    pub fn serializeToWriter(self: Type, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn write(self: Type, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         return writer.writeByte(@backingInt(self));
     }
 };
@@ -50,12 +50,12 @@ pub const Scalar = union(enum) {
     string: String,
     point: Point,
 
-    pub fn serializeToWriter(
+    pub fn write(
         self: Scalar,
         writer: *std.Io.Writer,
     ) std.Io.Writer.Error!void {
-        const value_type = Type.fromTypeName(@tagName(self)) orelse unreachable;
-        try value_type.serializeToWriter(writer);
+        const value_type = Type.parse(@tagName(self)) orelse unreachable;
+        try value_type.write(writer);
         switch (self) {
             .void => {},
             .integer => |int| try writer.writeInt(i64, int, .little),

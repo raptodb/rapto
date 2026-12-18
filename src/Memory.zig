@@ -75,7 +75,7 @@ pub const Ref = struct {
 
     fn from(record: *const Record) Ref {
         const metadata = record.metadata().*;
-        const val = value.Union.fromOwnedSlice(
+        const val = value.Union.parse(
             metadata.value_type,
             record.valueAsBytes(),
         ) catch |err| switch (err) {

@@ -76,7 +76,7 @@ pub const Batch = struct {
         fn appendScalarValue(self: Builder, scalar: value.Scalar) std.mem.Allocator.Error!void {
             const builder = try self.serializer.beginArg();
             defer builder.end();
-            scalar.serializeToWriter(builder.writer) catch |err| return switch (err) {
+            scalar.write(builder.writer) catch |err| return switch (err) {
                 // Assuming writer is derived from std.Io.Writer.Allocating,
                 // write fails are caused by OOM.
                 error.WriteFailed => error.OutOfMemory,
