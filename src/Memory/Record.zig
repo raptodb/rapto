@@ -44,6 +44,8 @@ pub fn init(
 
     const m: Metadata = .{
         .key_len = @truncate(new_key.len),
+        // TODO add check, although the protocol not allow
+        // frames having an len greater than `std.math.maxInt(u32)`.
         .value_len = @truncate(inline_value.len),
         .value_type = value_type,
     };
