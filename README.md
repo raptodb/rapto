@@ -48,7 +48,8 @@ However, performance is not only related to this, but also to techniques that re
 We introduce **batch** as an ordered sequence of queries that can be accumulated.
 
 **Batch** is the primitive underlying the Rapto protocol and allows the client to send multiple queries with a single request, amortizing the RTT. It defines a precise contract: **the queries in a batch are indivisible**, so another batch cannot insert itself between them. <br>
-**Note**: **"indivisible"** does not mean **"atomic"**. A query failure doesn't trigger a rollback to the previous state or an abort, subsequent queries continue to execute normally. The error will still be caught and returned to the client.
+> [!NOTE]
+> **"indivisible"** does not mean **"atomic"**. A query failure doesn't trigger a rollback to the previous state or an abort, subsequent queries continue to execute normally. The error will still be caught and returned to the client.
 
 For example, if there are two entries `last_updated_x` and `x`, with two independent queries we can know `x` in correlation with `last_updated_x`. But imagine if another query inserts itself between these two and changes the value of `x`: the state of `x` becomes inconsistent with the old `last_updated_x`.
 With a batch, this cannot happen natively:
