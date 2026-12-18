@@ -69,7 +69,7 @@ pub fn set(
     allocator: std.mem.Allocator,
     value_type: value.Type,
     inline_value: []const u8,
-) Error!void {
+) std.mem.Allocator.Error!void {
     var m = self.metadata();
 
     if (m.value_len != inline_value.len) {

@@ -20,7 +20,7 @@ pub const List = struct {
     wrapped_iterator: frames.IteratorType(List.Header),
     len: u64,
 
-    pub fn init(content: []const u8) error{InvalidFormat}!List {
+    pub fn init(content: []const u8) List {
         const iterator: frames.IteratorType(List.Header) = .init(content);
         return .{ .wrapped_iterator = iterator, .len = iterator.len() };
     }
@@ -151,7 +151,7 @@ pub const Value = union(enum) {
                 const tag_int = reader.takeByte() catch return error.InvalidFormat;
                 return .{ .@"error" = .fromInt(tag_int) };
             },
-            .list => return .{ .list = try .init(content) },
+            .list => return .{ .list = .init(content) },
         }
     }
 

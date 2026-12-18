@@ -38,8 +38,6 @@ file: std.Io.File,
 rw_buffer: RwBuffer,
 
 const Header = extern struct {
-    const Error = error{ InvalidMagic, UnsupportedVersion, NameTooLong };
-
     magic: [5]u8 = header_magic,
     version: extern struct {
         const Version = @This();
@@ -84,12 +82,7 @@ const Header = extern struct {
     }
 };
 
-pub const InitError =
-    std.mem.Allocator.Error ||
-    std.Io.File.OpenError ||
-    EnsureHeader ||
-    std.Io.File.LengthError ||
-    error{NameTooLong};
+pub const InitError = std.mem.Allocator.Error || std.Io.File.OpenError || EnsureHeader;
 
 pub fn init(
     allocator: std.mem.Allocator,
@@ -141,7 +134,10 @@ fn writeHeader(self: *Aof, io: std.Io, header: Header) WriteHeaderError!void {
     self.write_offset = try self.file.length(io);
 }
 
-const EnsureHeader = Header.Error || WriteHeaderError || std.Io.File.Reader.Error;
+const EnsureHeader =
+    WriteHeaderError ||
+    std.Io.File.Reader.Error ||
+    error{ InvalidMagic, UnsupportedVersion };
 
 fn ensureHeader(self: *Aof, io: std.Io, header: Header) EnsureHeader!void {
     const size = try self.file.length(io);
@@ -188,9 +184,9 @@ const Iterator = struct {
         }
     };
 
-    const Error = std.mem.Allocator.Error || std.Io.Reader.Error || error{InvalidFormat};
+    const Error = std.mem.Allocator.Error || std.Io.Reader.ShortError || error{InvalidFormat};
 
-    fn next(self: *Iterator) Error!?Batch {
+    fn next(self: *Iterator) Iterator.Error!?Batch {
         self.allocating.clearRetainingCapacity();
         const writer = &self.allocating.writer;
 
